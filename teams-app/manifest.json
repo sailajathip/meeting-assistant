@@ -1,0 +1,40 @@
+{
+  "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.16/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.16",
+  "version": "1.0.0",
+  "id": "a8f5e3b2-1d4c-4f7e-9a2b-6c8d0e5f3a1b",
+  "packageName": "com.meetingassistant.app",
+  "developer": {
+    "name": "Meeting Assistant",
+    "websiteUrl": "https://YOUR_APP_URL",
+    "privacyUrl": "https://YOUR_APP_URL/privacy",
+    "termsOfUseUrl": "https://YOUR_APP_URL/terms"
+  },
+  "name": {
+    "short": "Meeting Assistant",
+    "full": "Real-Time Meeting Assistant"
+  },
+  "description": {
+    "short": "AI suggestions & memory during meetings",
+    "full": "Captures live transcript, provides AI-powered next-step suggestions, and remembers context from past meetings with this customer."
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "accentColor": "#10a37f",
+  "configurableTabs": [
+    {
+      "configurationUrl": "https://YOUR_APP_URL/teams-config",
+      "canUpdateConfiguration": false,
+      "scopes": ["groupchat"],
+      "context": [
+        "meetingSidePanel",
+        "meetingChatTab",
+        "meetingDetailsTab"
+      ]
+    }
+  ],
+  "permissions": ["identity", "messageTeamMembers"],
+  "validDomains": ["YOUR_APP_DOMAIN"]
+}

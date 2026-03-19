@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meeting Assistant</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background: #f5f5f5; color: #222; }
+    .container { max-width: 1100px; margin: 0 auto; }
+    h1 { margin-top: 0; }
+    h2 { margin-top: 0; }
+    .card { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+    label { display: block; font-size: .85rem; font-weight: bold; margin-bottom: 4px; }
+    input { width: 100%; padding: 9px 11px; margin-bottom: 12px; border: 1px solid #ddd; border-radius: 4px; font-size: .95rem; }
+    .row { display: flex; gap: 12px; }
+    .row input { margin-bottom: 12px; }
+    button { background: #10a37f; color: #fff; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-size: .95rem; }
+    button:hover { background: #0e8c6d; }
+    button:disabled { background: #aaa; cursor: default; }
+    .btn-red  { background: #e53e3e; } .btn-red:hover { background: #c53030; }
+    .btn-blue { background: #3182ce; } .btn-blue:hover { background: #2b6cb0; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: .78rem; font-weight: bold; margin-left: 8px; }
+    .badge-listening { background: #fed7d7; color: #9b2c2c; animation: pulse 1.5s infinite; }
+    .badge-idle      { background: #e2e8f0; color: #4a5568; }
+    .badge-saved     { background: #c6f6d5; color: #276749; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+    .transcript-box {
+      height: 180px; overflow-y: auto; border: 1px solid #ddd;
+      padding: 10px; background: #fafafa; font-size: .88rem;
+      border-radius: 4px; white-space: pre-wrap; margin-bottom: 10px;
+    }
+    .suggestions-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-top: 10px; }
+    .suggestion-card { background: #f0f9ff; padding: 14px; border-radius: 8px; border-left: 4px solid #10a37f; }
+    .suggestion-card strong { display: block; margin-bottom: 4px; }
+    .suggestion-card p { margin: 0; font-size: .88rem; color: #555; }
+    .answer-box { background: #f0f0f0; padding: 14px; border-radius: 8px; margin-top: 10px; font-size: .9rem; white-space: pre-wrap; }
+    .history-item { border-left: 3px solid #10a37f; padding: 10px 14px; margin-bottom: 10px; background: #f9f9f9; border-radius: 4px; font-size: .88rem; }
+    .history-item .meta { font-size: .78rem; color: #888; margin-bottom: 4px; }
+    .info-box { background: #ebf8ff; border: 1px solid #90cdf4; border-radius: 6px; padding: 12px 16px; margin-bottom: 16px; font-size: .9rem; }
+    .hidden { display: none; }
+    #statusMsg { margin-top: 8px; font-size: .88rem; color: #555; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Real-Time Meeting Assistant <span style="font-size:.6em;color:#888">— 100% Free</span></h1>
+
+  <div class="info-box">
+    <strong>How to use:</strong> Join your meeting normally (Zoom, Meet, Teams), then click <em>Start Listening</em> below.
+    Your browser will transcribe everything said through your microphone in real time.
+    Suggestions update automatically every 20 seconds.
+  </div>
+
+  <!-- Session setup -->
+  <div class="card">
+    <h2>Session Setup</h2>
+    <div class="row">
+      <div style="flex:1">
+        <label for="customerId">Customer ID</label>
+        <input id="customerId" placeholder="e.g. acme-corp" />
+      </div>
+      <div style="flex:1">
+        <label for="customerName">Customer Name</label>
+        <input id="customerName" placeholder="e.g. Acme Corp" />
+      </div>
+    </div>
+    <button id="startBtn" onclick="startSession()">Start Listening</button>
+    <button id="stopBtn" class="btn-red hidden" onclick="stopSession()">Stop &amp; Save Meeting</button>
+    <span id="micBadge" class="badge badge-idle">Idle</span>
+    <div id="statusMsg"></div>
+  </div>
+
+  <!-- Live panel -->
+  <div class="card hidden" id="livePanel">
+    <h2>Live Meeting</h2>
+
+    <h3 style="margin-top:0">Transcript <span style="font-size:.75rem;font-weight:normal;color:#888">(auto-captured from your mic)</span></h3>
+    <div class="transcript-box" id="transcript">Waiting for speech…</div>
+
+    <h3>Suggested Next Steps</h3>
+    <button class="btn-blue" style="margin-bottom:10px" onclick="refreshSuggestions()">Refresh Suggestions</button>
+    <div class="suggestions-grid" id="suggestions">
+      <p style="color:#888">Suggestions will appear here after speech is detected.</p>
+    </div>
+
+    <h3 style="margin-top:24px">Ask a Question</h3>
+    <label for="question">Ask anything about this customer or meeting</label>
+    <input id="question" placeholder="e.g. Did we discuss pricing last time?" onkeydown="if(event.key==='Enter') askQuestion()" />
+    <button onclick="askQuestion()">Ask</button>
+    <div class="answer-box hidden" id="answerBox"></div>
+  </div>
+
+  <!-- Summary panel (shown after saving) -->
+  <div class="card hidden" id="summaryPanel">
+    <h2>Meeting Summary <span class="badge badge-saved">Saved</span></h2>
+    <pre id="summaryText" style="white-space:pre-wrap;font-family:inherit;margin:0"></pre>
+  </div>
+
+  <!-- Teams transcript import -->
+  <div class="card">
+    <h2>Import Teams Meeting Transcript</h2>
+    <p style="font-size:.88rem;color:#555;margin-top:0">
+      After a Teams meeting ends, paste the meeting join URL below to automatically pull the transcript
+      (requires Azure credentials in <code>.env</code> and transcription enabled in Teams).
+    </p>
+    <label for="teamsJoinUrl">Teams Meeting Join URL</label>
+    <input id="teamsJoinUrl" placeholder="https://teams.microsoft.com/l/meetup-join/..." />
+    <label for="teamsCustomerId">Customer ID</label>
+    <input id="teamsCustomerId" placeholder="e.g. acme-corp" />
+    <button class="btn-blue" onclick="importTeamsTranscript()">Import Transcript</button>
+    <div id="teamsImportStatus" style="margin-top:8px;font-size:.88rem;color:#555"></div>
+  </div>
+
+  <!-- Past meetings -->
+  <div class="card">
+    <h2>Past Meetings</h2>
+    <div class="row" style="margin-bottom:12px">
+      <input id="historyCustomerId" placeholder="Customer ID to look up" style="margin-bottom:0" />
+      <button onclick="loadHistory()" style="white-space:nowrap">Load History</button>
+    </div>
+    <div id="historyList"><p style="color:#888;margin:0">Enter a customer ID above.</p></div>
+  </div>
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────────────────────────────
+  let recognition = null;
+  let isListening = false;
+  let fullTranscript = '';
+  let currentCustomerId = '';
+  let currentCustomerName = '';
+  let currentMeetingId = '';
+  let pollInterval = null;
+  let eventSource = null;
+
+  // ── Browser speech recognition ────────────────────────────────────────────
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  function startSession() {
+    currentCustomerId = document.getElementById('customerId').value.trim();
+    currentCustomerName = document.getElementById('customerName').value.trim() || 'Customer';
+
+    if (!currentCustomerId) return alert('Please enter a Customer ID first.');
+    if (!SpeechRecognition) return alert('Your browser does not support the Web Speech API.\nPlease use Google Chrome or Microsoft Edge.');
+
+    currentMeetingId = `mtg-${Date.now()}`;
+    fullTranscript = '';
+    document.getElementById('transcript').textContent = '';
+
+    recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+
+    let interimText = '';
+
+    recognition.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) {
+          fullTranscript += t + ' ';
+        } else {
+          interim += t;
+        }
+      }
+      interimText = interim;
+      const box = document.getElementById('transcript');
+      box.textContent = fullTranscript + (interim ? `[${interim}]` : '');
+      box.scrollTop = box.scrollHeight;
+    };
+
+    recognition.onerror = (e) => {
+      if (e.error === 'not-allowed') {
+        setStatus('Microphone access denied. Please allow microphone access and try again.');
+        stopSession();
+      } else if (e.error !== 'no-speech') {
+        console.warn('Speech recognition error:', e.error);
+      }
+    };
+
+    recognition.onend = () => {
+      // Auto-restart if still supposed to be listening
+      if (isListening) recognition.start();
+    };
+
+    recognition.start();
+    isListening = true;
+
+    document.getElementById('startBtn').classList.add('hidden');
+    document.getElementById('stopBtn').classList.remove('hidden');
+    document.getElementById('livePanel').classList.remove('hidden');
+    setBadge('listening', 'Listening…');
+    setStatus('Microphone active — speak into your mic.');
+
+    setupSSE();
+    // Auto-refresh suggestions every 20 seconds
+    pollInterval = setInterval(() => {
+      if (fullTranscript.trim().length > 50) refreshSuggestions();
+    }, 20000);
+  }
+
+  function stopSession() {
+    isListening = false;
+    if (recognition) { recognition.stop(); recognition = null; }
+    if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+
+    document.getElementById('startBtn').classList.remove('hidden');
+    document.getElementById('stopBtn').classList.add('hidden');
+    setBadge('idle', 'Idle');
+    setStatus('Saving meeting…');
+
+    saveMeeting();
+  }
+
+  // ── API calls ──────────────────────────────────────────────────────────────
+  async function refreshSuggestions() {
+    const transcript = fullTranscript.trim() || document.getElementById('transcript').textContent.trim();
+    if (!transcript || transcript === 'Waiting for speech…') return;
+
+    try {
+      const data = await post('/api/suggestions', {
+        customerId: currentCustomerId,
+        customerName: currentCustomerName,
+        recentTranscript: transcript.slice(-3000), // last ~3000 chars
+      });
+      renderSuggestions(data.suggestions || []);
+    } catch (err) {
+      console.error('Suggestions error:', err);
+    }
+  }
+
+  async function askQuestion() {
+    const question = document.getElementById('question').value.trim();
+    if (!question || !currentCustomerId) return;
+
+    const box = document.getElementById('answerBox');
+    box.textContent = 'Thinking…';
+    box.classList.remove('hidden');
+
+    try {
+      const data = await post('/api/ask', {
+        customerId: currentCustomerId,
+        question,
+        recentTranscript: fullTranscript.slice(-3000),
+      });
+      box.textContent = data.answer || 'No answer returned.';
+    } catch (err) {
+      box.textContent = 'Error: ' + err.message;
+    }
+  }
+
+  async function saveMeeting() {
+    if (!fullTranscript.trim()) {
+      setStatus('No transcript to save.');
+      return;
+    }
+    try {
+      const data = await post('/api/save-meeting', {
+        customerId: currentCustomerId,
+        meetingId: currentMeetingId,
+        transcript: fullTranscript,
+      });
+      setStatus('Meeting saved.');
+      if (data.summary) {
+        document.getElementById('summaryText').textContent = data.summary;
+        document.getElementById('summaryPanel').classList.remove('hidden');
+        document.getElementById('summaryPanel').scrollIntoView({ behavior: 'smooth' });
+      }
+    } catch (err) {
+      setStatus('Error saving meeting: ' + err.message);
+    }
+  }
+
+  async function importTeamsTranscript() {
+    const joinWebUrl = document.getElementById('teamsJoinUrl').value.trim();
+    const customerId = document.getElementById('teamsCustomerId').value.trim();
+    const statusEl = document.getElementById('teamsImportStatus');
+    if (!joinWebUrl || !customerId) return alert('Please fill in both fields.');
+    statusEl.textContent = 'Fetching transcript from Teams…';
+    try {
+      const data = await post('/api/fetch-teams-transcript', { joinWebUrl, customerId });
+      statusEl.textContent = '✅ Transcript imported and saved. Summary generated.';
+      document.getElementById('summaryText').textContent = data.summary;
+      document.getElementById('summaryPanel').classList.remove('hidden');
+    } catch (err) {
+      statusEl.textContent = '❌ ' + err.message;
+    }
+  }
+
+  async function loadHistory() {
+    const cid = document.getElementById('historyCustomerId').value.trim();
+    if (!cid) return;
+    try {
+      const data = await fetch(`/api/history/${encodeURIComponent(cid)}`).then(r => r.json());
+      const list = document.getElementById('historyList');
+      if (!data.history.length) {
+        list.innerHTML = '<p style="color:#888;margin:0">No past meetings found for this customer.</p>';
+        return;
+      }
+      list.innerHTML = data.history.map(m => `
+        <div class="history-item">
+          <div class="meta">${m.meetingId} &bull; ${new Date(m.timestamp).toLocaleString()}</div>
+          <div>${escapeHtml(m.summary || 'No summary available.')}</div>
+        </div>
+      `).join('');
+    } catch (err) {
+      document.getElementById('historyList').textContent = 'Error: ' + err.message;
+    }
+  }
+
+  // ── SSE ────────────────────────────────────────────────────────────────────
+  function setupSSE() {
+    if (eventSource) eventSource.close();
+    eventSource = new EventSource('/api/events');
+    eventSource.onmessage = ({ data }) => {
+      try {
+        const event = JSON.parse(data);
+        if (event.type === 'meeting-saved') {
+          setBadge('saved', 'Saved');
+        }
+      } catch {}
+    };
+  }
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  function renderSuggestions(suggestions) {
+    const grid = document.getElementById('suggestions');
+    if (!suggestions.length) return;
+    grid.innerHTML = suggestions.map(s => `
+      <div class="suggestion-card">
+        <strong>${escapeHtml(s.point)}</strong>
+        <p>${escapeHtml(s.reason)}</p>
+      </div>
+    `).join('');
+  }
+
+  function setBadge(state, label) {
+    const b = document.getElementById('micBadge');
+    b.className = 'badge badge-' + state;
+    b.textContent = label;
+  }
+
+  function setStatus(msg) {
+    document.getElementById('statusMsg').textContent = msg;
+  }
+
+  async function post(url, body) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  function escapeHtml(str = '') {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>
