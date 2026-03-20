@@ -1,19 +1,94 @@
 {
   "name": "meeting-assistant",
   "version": "1.0.0",
-  "type": "module",
+  "description": "Real-Time Meeting Assistant powered by Claude AI",
+  "main": "electron/main.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "nodemon server.js",
-    "glitch": "node server.js"
+    "start": "node server.mjs",
+    "dev": "nodemon server.mjs",
+    "glitch": "node server.mjs",
+    "electron": "unset ELECTRON_RUN_AS_NODE && node node_modules/electron/cli.js .",
+    "build:mac": "electron-builder --mac",
+    "build:win": "electron-builder --win",
+    "build:linux": "electron-builder --linux"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.24.0",
+    "@xenova/transformers": "^2.17.2",
     "cors": "^2.8.5",
     "dotenv": "^16.3.1",
-    "express": "^4.18.2"
+    "express": "^4.18.2",
+    "ffmpeg-static": "^5.3.0",
+    "multer": "^2.1.1",
+    "nodejs-whisper": "^0.2.9",
+    "ws": "^8.19.0"
   },
   "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^26.8.1",
     "nodemon": "^3.0.1"
+  },
+  "build": {
+    "appId": "com.meetingassistant.app",
+    "productName": "Meeting Assistant",
+    "electronVersion": "33.4.11",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/main.js",
+      "electron/preload.js",
+      "electron/settings.html",
+      "public/**/*",
+      "services/*.mjs",
+      "utils/*.mjs",
+      "server.mjs",
+      "package.json",
+      "node_modules/**/*",
+      "!node_modules/nodejs-whisper/cpp/whisper.cpp/models/**",
+      "!node_modules/@xenova/transformers/.cache/**"
+    ],
+    "asar": true,
+    "npmRebuild": false,
+    "asarUnpack": [
+      "node_modules/nodejs-whisper/**",
+      "node_modules/ffmpeg-static/**",
+      "node_modules/@ffmpeg-installer/**"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["arm64", "x64"]
+        }
+      ],
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Meeting Assistant needs microphone access to transcribe your meetings.",
+        "NSScreenCaptureDescription": "Meeting Assistant needs screen recording access to capture meeting audio."
+      }
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": ["x64"]
+        }
+      ],
+      "category": "Office"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   }
 }

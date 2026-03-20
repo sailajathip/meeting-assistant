@@ -3,7 +3,9 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.join(__dirname, '..', 'data');
+const DATA_DIR = process.env.ELECTRON_DATA_PATH
+  ? path.join(process.env.ELECTRON_DATA_PATH, 'data')
+  : path.join(__dirname, '..', 'data');
 const MEETINGS_FILE = path.join(DATA_DIR, 'meetings.json');
 
 // Ensure data directory and file exist

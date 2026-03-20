@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Meeting Assistant Caption Bridge",
+  "version": "1.0",
+  "description": "Watches Google Meet and Teams live captions and copies new text to clipboard automatically.",
+  "permissions": ["clipboardWrite", "tabs", "activeTab"],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://meet.google.com/*",
+        "https://teams.microsoft.com/*",
+        "https://teams.live.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "16": "icon.png",
+    "48": "icon.png",
+    "128": "icon.png"
+  }
+}
